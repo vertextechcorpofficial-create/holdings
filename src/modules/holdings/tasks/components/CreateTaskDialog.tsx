@@ -214,30 +214,30 @@ export function CreateTaskDialog({
               onChange={(e) => setUserSearchQuery(e.target.value)}
               className="mb-2"
             />
-            <div className="border rounded-md p-3 max-h-[150px] overflow-y-auto space-y-2 bg-gray-50/50">
+            <div className="border border-border rounded-md p-2 max-h-[160px] overflow-y-auto space-y-1 bg-muted/30">
               {isFetchingUsers ? (
                 <div className="flex items-center justify-center p-4">
-                  <Loader2 className="w-5 h-5 animate-spin text-gray-500" />
+                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 </div>
               ) : users.length === 0 ? (
-                <p className="text-sm text-gray-500 text-center">No users found.</p>
+                <p className="text-sm text-muted-foreground text-center py-2">No users found.</p>
               ) : (
                 users
                   .filter(u => 
                     `${u.user_fname} ${u.user_lname} ${u.user_email}`.toLowerCase().includes(userSearchQuery.toLowerCase())
                   )
                   .map(user => (
-                  <label key={user.user_id} className="flex items-center space-x-3 cursor-pointer hover:bg-gray-100 p-1.5 rounded-md transition-colors">
+                  <label key={user.user_id} className="flex items-center gap-3 cursor-pointer hover:bg-accent px-2 py-1.5 rounded-md transition-colors">
                     <input 
                       type="checkbox" 
-                      className="rounded border-gray-300 text-primary focus:ring-primary w-4 h-4"
+                      className="rounded border-input accent-primary focus:ring-primary w-4 h-4 shrink-0"
                       checked={selectedUsers.includes(user.user_id)}
                       onChange={() => toggleUserSelection(user.user_id)}
                     />
-                    <span className="text-sm font-medium text-gray-700">
+                    <span className="text-sm font-medium text-foreground truncate">
                       {user.user_fname} {user.user_lname}
                     </span>
-                    <span className="text-xs text-gray-400">({user.user_email})</span>
+                    <span className="text-xs text-muted-foreground truncate">({user.user_email})</span>
                   </label>
                 ))
               )}
