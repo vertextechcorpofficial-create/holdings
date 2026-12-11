@@ -63,6 +63,7 @@ import { InventoryPreviewCard } from "./manufacturing/InventoryPreviewCard";
 import { InventoryAgingPreviewCard } from "./manufacturing/InventoryAgingPreviewCard";
 import { GrossMarginPreviewCard } from "./manufacturing/GrossMarginPreviewCard";
 import { SalesmanProductivityPreviewCard } from "./manufacturing/SalesmanProductivityPreviewCard";
+import { LazyPreviewCard } from "./_components/LazyPreviewCard";
 
 export interface DashboardGroup {
     id: number;
@@ -386,6 +387,7 @@ export function ExecutiveDashboardView({ initialGroups }: { initialGroups: Dashb
 
                             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
                                 {section.groups.map((group) => {
+                                    const renderCard = () => {
                                     const cat = (group.category || "").toLowerCase();
                                     if (cat === "distribution-sales-detailed" || cat === "distribution-sales-detail" || cat === "sales-detailed" || cat === "distribution_sales_detailed" || cat === "distribution-detailed") {
                                         return (
@@ -882,6 +884,17 @@ export function ExecutiveDashboardView({ initialGroups }: { initialGroups: Dashb
                                                 </p>
                                             </CardContent>
                                         </Card>
+                                    );
+                                    };
+
+                                    return (
+                                        <LazyPreviewCard
+                                            key={group.id}
+                                            title={group.group_name}
+                                            category={group.category}
+                                        >
+                                            {renderCard()}
+                                        </LazyPreviewCard>
                                     );
                                 })}
                             </div>
