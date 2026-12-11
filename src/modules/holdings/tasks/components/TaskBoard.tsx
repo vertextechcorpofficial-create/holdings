@@ -760,7 +760,7 @@ export function TaskBoard({ userId }: { userId: string | number }) {
       <div className="absolute top-[-200px] left-[-200px] w-[500px] h-[500px] bg-indigo-500/5 dark:bg-indigo-500/10 blur-[120px] rounded-full pointer-events-none"></div>
       <div className="absolute bottom-[-200px] right-[-200px] w-[500px] h-[500px] bg-cyan-500/5 dark:bg-cyan-500/10 blur-[120px] rounded-full pointer-events-none"></div>
 
-      <div className="flex justify-between items-end mb-8 relative z-10">
+      <div className="flex justify-between items-end mb-8 relative z-30">
         <div>
           <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
             <span className="w-2 h-8 bg-cyan-500 rounded-full shadow-sm dark:shadow-[0_0_10px_rgba(34,211,238,0.5)]"></span>
@@ -781,7 +781,7 @@ export function TaskBoard({ userId }: { userId: string | number }) {
             
             {showEmployeeFilter && (
               <div className="absolute top-full right-0 mt-2 w-64 bg-white dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-xl shadow-lg dark:shadow-[0_8px_30px_rgb(0,0,0,0.5)] z-50 max-h-64 overflow-y-auto">
-                <div className="p-3 border-b border-slate-100 dark:border-white/10 flex justify-between items-center bg-slate-50 dark:bg-white/5 rounded-t-xl">
+                <div className="sticky top-0 z-10 p-3 border-b border-slate-100 dark:border-white/10 flex justify-between items-center bg-slate-50 dark:bg-slate-900 rounded-t-xl">
                   <span className="font-semibold text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Filter by Employee</span>
                   {selectedEmployees.length > 0 && (
                     <button onClick={() => setSelectedEmployees([])} className="text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors">Clear</button>
