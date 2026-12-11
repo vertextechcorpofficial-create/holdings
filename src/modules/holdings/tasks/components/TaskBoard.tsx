@@ -31,11 +31,22 @@ import {
 import { CreateTaskDialog } from "./CreateTaskDialog";
 import { EditTaskDialog } from "./EditTaskDialog";
 import { Task } from "../type";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 export function TaskBoard({ userId }: { userId: string | number }) {
   const [selectedEmployees, setSelectedEmployees] = useState<string[]>([]);
   const { tasks, holidays, isLoading, error, refresh, updateTask, createTask, deleteTask } = useTasks(userId, selectedEmployees);
   const [isCreating, setIsCreating] = useState(false);
+  const [createDefaultDate, setCreateDefaultDate] = useState<Date | null>(null);
+  const [selectedDayForModal, setSelectedDayForModal] = useState<Date | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [viewMode, setViewMode] = useState<"board" | "calendar" | "list">("calendar");
   const [calendarView, setCalendarView] = useState<"month" | "week" | "day">("month");
@@ -61,6 +72,39 @@ export function TaskBoard({ userId }: { userId: string | number }) {
 
   const handleStatusChange = async (taskId: string | number, newStatus: TaskStatus) => {
     await updateTask(taskId, { status: newStatus });
+  };
+
+  const getTasksForDate = (targetDate: Date): Task[] => {
+    const dayStart = startOfDay(targetDate);
+    const dayEnd = endOfDay(targetDate);
+    return tasks.filter(t => {
+      const tStart = t.start_date
+        ? startOfDay(parseISO(t.start_date))
+        : t.end_date
+        ? startOfDay(parseISO(t.end_date))
+        : t.date_created
+        ? startOfDay(parseISO(t.date_created))
+        : null;
+      const tEnd = t.end_date
+        ? endOfDay(parseISO(t.end_date))
+        : t.start_date
+        ? endOfDay(parseISO(t.start_date))
+        : t.date_created
+        ? endOfDay(parseISO(t.date_created))
+        : null;
+      if (!tStart || !tEnd) return false;
+      return tStart <= dayEnd && tEnd >= dayStart;
+    });
+  };
+
+  const handleCalendarDayClick = (clickedDate: Date) => {
+    const dayTasks = getTasksForDate(clickedDate);
+    if (dayTasks.length > 0) {
+      setSelectedDayForModal(clickedDate);
+    } else {
+      setCreateDefaultDate(clickedDate);
+      setIsCreating(true);
+    }
   };
 
   const prevDate = () => {
@@ -149,11 +193,13 @@ export function TaskBoard({ userId }: { userId: string | number }) {
           const currentDay = addDays(weekStart, i);
           
           const dayHolidays = holidays?.filter(h => isSameDay(parseISO(h.holiday_date), currentDay)) || [];
+          const cellDate = new Date(currentDay);
           
           days.push(
             <div
               key={currentDay.toString()}
-              className={`min-h-[120px] p-2 border-r border-b border-slate-100 dark:border-white/5 ${
+              onClick={() => handleCalendarDayClick(cellDate)}
+              className={`min-h-[120px] p-2 border-r border-b border-slate-100 dark:border-white/5 cursor-pointer transition-colors hover:bg-slate-100/70 dark:hover:bg-white/5 ${
                 calendarView === "month" && !isSameMonth(currentDay, currentDate)
                   ? "bg-slate-50/50 dark:bg-slate-900/30 text-slate-400 dark:text-slate-700"
                   : dayHolidays.length > 0 
@@ -287,7 +333,10 @@ export function TaskBoard({ userId }: { userId: string | number }) {
                     ...customStyle
                   }}
                   title={task.title}
-                  onClick={() => setEditingTask(task)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingTask(task);
+                  }}
                 >
                   <span className="truncate flex-1">{task.title}</span>
                   {task.assignees && task.assignees.length > 0 && (
@@ -846,7 +895,10 @@ export function TaskBoard({ userId }: { userId: string | number }) {
           </div>
           
           <button
-            onClick={() => setIsCreating(true)}
+            onClick={() => {
+              setCreateDefaultDate(null);
+              setIsCreating(true);
+            }}
             className="flex items-center gap-2 bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 px-4 py-2 rounded-lg hover:bg-cyan-700 dark:hover:bg-cyan-400 transition-all shadow-md dark:shadow-[0_0_15px_rgba(34,211,238,0.4)] dark:hover:shadow-[0_0_25px_rgba(34,211,238,0.6)] font-bold uppercase tracking-wider text-xs"
           >
             <Plus className="w-4 h-4" /> Add Activity
@@ -908,11 +960,117 @@ export function TaskBoard({ userId }: { userId: string | number }) {
       {viewMode === "calendar" && calendarView === "day" && renderDayView()}
       {viewMode === "list" && renderList()}
       
+      {/* Day Activities Modal (when clicking a calendar date that already has activities) */}
+      <Dialog
+        open={!!selectedDayForModal}
+        onOpenChange={(open) => !open && setSelectedDayForModal(null)}
+      >
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CalendarIcon className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />
+              {selectedDayForModal ? format(selectedDayForModal, "EEEE, MMMM d, yyyy") : "Activities"}
+            </DialogTitle>
+            <DialogDescription>
+              Click an activity to view or edit details, or add a new activity for this date.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2.5 py-2">
+            {selectedDayForModal &&
+              getTasksForDate(selectedDayForModal).map((task) => (
+                <div
+                  key={task.id}
+                  onClick={() => {
+                    setSelectedDayForModal(null);
+                    setEditingTask(task);
+                  }}
+                  className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/5 p-3 hover:border-cyan-400 dark:hover:border-cyan-500/40 transition-colors"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: task.color || "#06b6d4" }}
+                      />
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        {task.title}
+                      </p>
+                    </div>
+                    {task.description && (
+                      <p className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                        {task.description}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      {task.start_date && (
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {format(parseISO(task.start_date), "h:mm a")}
+                          {task.end_date ? ` - ${format(parseISO(task.end_date), "h:mm a")}` : ""}
+                        </span>
+                      )}
+                      {task.assignees && task.assignees.length > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <User className="h-3 w-3" />
+                          {task.assignees
+                            .map((id: any) => {
+                              const u = users.find((usr: any) => usr.user_id?.toString() === id?.toString());
+                              return u ? `${u.user_fname} ${u.user_lname}` : "Unknown";
+                            })
+                            .join(", ")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        task.status === "Complete"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                          : task.status === "In Progress"
+                          ? "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300"
+                          : "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+                      }`}
+                    >
+                      {task.status}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-400">{task.priority}</span>
+                  </div>
+                </div>
+              ))}
+          </div>
+
+          <DialogFooter className="flex items-center justify-between gap-2 sm:justify-between">
+            <Button variant="outline" size="sm" onClick={() => setSelectedDayForModal(null)}>
+              Close
+            </Button>
+            <Button
+              size="sm"
+              className="bg-cyan-600 text-white hover:bg-cyan-700"
+              onClick={() => {
+                const target = selectedDayForModal;
+                setSelectedDayForModal(null);
+                setCreateDefaultDate(target);
+                setIsCreating(true);
+              }}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              Add Activity
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <CreateTaskDialog 
         open={isCreating} 
-        onOpenChange={setIsCreating} 
+        onOpenChange={(open) => {
+          setIsCreating(open);
+          if (!open) setCreateDefaultDate(null);
+        }}
         userId={userId} 
-        onSubmit={createTask} 
+        onSubmit={createTask}
+        defaultDate={createDefaultDate}
       />
 
       <EditTaskDialog

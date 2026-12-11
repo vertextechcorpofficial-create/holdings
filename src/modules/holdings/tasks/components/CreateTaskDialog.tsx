@@ -29,9 +29,25 @@ interface CreateTaskDialogProps {
   onOpenChange: (open: boolean) => void;
   userId: string | number;
   onSubmit: (data: CreateTask) => Promise<void>;
+  defaultDate?: Date | null;
 }
 
-export function CreateTaskDialog({ open, onOpenChange, userId, onSubmit }: CreateTaskDialogProps) {
+function formatDateTimeLocal(date: Date, hours: number, minutes: number): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  const hh = String(hours).padStart(2, "0");
+  const mm = String(minutes).padStart(2, "0");
+  return `${y}-${m}-${d}T${hh}:${mm}`;
+}
+
+export function CreateTaskDialog({
+  open,
+  onOpenChange,
+  userId,
+  onSubmit,
+  defaultDate,
+}: CreateTaskDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isFetchingUsers, setIsFetchingUsers] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
@@ -48,6 +64,16 @@ export function CreateTaskDialog({ open, onOpenChange, userId, onSubmit }: Creat
     start_date: "",
     end_date: "",
   });
+
+  useEffect(() => {
+    if (open && defaultDate) {
+      setFormData(prev => ({
+        ...prev,
+        start_date: formatDateTimeLocal(defaultDate, 9, 0),
+        end_date: formatDateTimeLocal(defaultDate, 10, 0),
+      }));
+    }
+  }, [open, defaultDate]);
 
   useEffect(() => {
     if (open && users.length === 0) {
