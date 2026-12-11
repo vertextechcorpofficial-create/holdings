@@ -24,15 +24,16 @@ export function useFinancialHealthData(options?: UseFinancialHealthDataOptions) 
   const to = options?.to;
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const loadCompanies = async () => {
       setCompaniesLoading(true);
       try {
         const res = await fetch("/api/holdings/management/subsidiary", {
           cache: "no-store",
+          signal: controller.signal,
         });
         const json = await res.json();
-        if (!active) return;
+        if (controller.signal.aborted) return;
         if (json?.success && Array.isArray(json.data)) {
           const mapped: CompanyOption[] = json.data
             .filter((c: Record<string, unknown>) => typeof c.company_id === "number")
@@ -44,18 +45,19 @@ export function useFinancialHealthData(options?: UseFinancialHealthDataOptions) 
           setCompanies(mapped);
         }
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         console.error("Failed to fetch companies:", err);
       } finally {
-        if (active) setCompaniesLoading(false);
+        if (!controller.signal.aborted) setCompaniesLoading(false);
       }
     };
     loadCompanies();
     return () => {
-      active = false;
+      controller.abort();
     };
   }, []);
 
-  const fetchRecords = useCallback(async () => {
+  const fetchRecords = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
@@ -67,24 +69,30 @@ export function useFinancialHealthData(options?: UseFinancialHealthDataOptions) 
       const url = `/api/holdings/financial-management/monthly-inputs${
         qs.toString() ? `?${qs.toString()}` : ""
       }`;
-      const res = await fetch(url, { cache: "no-store" });
+      const res = await fetch(url, { cache: "no-store", signal });
       const json = await res.json();
 
+      if (signal?.aborted) return;
       if (!res.ok || !json?.success) {
         throw new Error(json?.message || "Failed to load monthly financial inputs");
       }
 
       setRecords(Array.isArray(json.data) ? json.data : []);
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError(err instanceof Error ? err.message : "Failed to load data");
       setRecords([]);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [companyId, from, to]);
 
   useEffect(() => {
-    fetchRecords();
+    const controller = new AbortController();
+    fetchRecords(controller.signal);
+    return () => {
+      controller.abort();
+    };
   }, [fetchRecords]);
 
   const createRecord = useCallback(
@@ -135,13 +143,17 @@ export function useFinancialHealthData(options?: UseFinancialHealthDataOptions) 
     [fetchRecords]
   );
 
+  const refresh = useCallback(() => {
+    void fetchRecords();
+  }, [fetchRecords]);
+
   return {
     companies,
     companiesLoading,
     records,
     loading,
     error,
-    refresh: fetchRecords,
+    refresh,
     createRecord,
     updateRecord,
     deleteRecord,
