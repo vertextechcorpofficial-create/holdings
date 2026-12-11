@@ -191,13 +191,21 @@ async function proxy(
   const method = req.method;
   const reqUrlString = url.toString();
 
+  // Normalize cache key by stripping ephemeral timestamp params (_t)
+  const cacheUrl = new URL(reqUrlString);
+  cacheUrl.searchParams.delete("_t");
+  const responseCacheKey = cacheUrl.toString();
+
   // Check in-memory response cache for GET requests
   if (method === "GET") {
-    const cachedResp = responseCache.get(reqUrlString);
+    const cachedResp = responseCache.get(responseCacheKey);
     if (cachedResp && cachedResp.expiresAt > Date.now()) {
       return new NextResponse(cachedResp.data.slice(0), {
         status: cachedResp.status,
-        headers: cachedResp.headers,
+        headers: {
+          ...cachedResp.headers,
+          "X-Dashboard-Cache": "HIT",
+        },
       });
     }
   }
@@ -266,18 +274,23 @@ async function proxy(
   headers.delete("content-encoding");
   headers.delete("content-length");
 
-  const responseHeaders = {
+  const responseHeaders: Record<string, string> = {
     "content-type": headers.get("content-type") || "application/json",
     ...Object.fromEntries(headers),
   };
 
-  // Cache successful GET responses for 15s to protect upstream
+  // Cache successful GET responses for 2 minutes (capped at 250 entries)
   if (method === "GET" && upstreamRes.ok) {
-    responseCache.set(reqUrlString, {
+    responseHeaders["cache-control"] = "private, max-age=60, stale-while-revalidate=120";
+    if (responseCache.size >= 250) {
+      const oldestKey = responseCache.keys().next().value;
+      if (oldestKey) responseCache.delete(oldestKey);
+    }
+    responseCache.set(responseCacheKey, {
       data,
       status: upstreamRes.status,
       headers: responseHeaders,
-      expiresAt: Date.now() + 15_000,
+      expiresAt: Date.now() + 120_000,
     });
   }
 

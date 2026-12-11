@@ -18,7 +18,23 @@ export interface DashboardGroup {
   [key: string]: unknown;
 }
 
+const GROUPS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const groupsCache = new Map<string, { data: DashboardGroup[]; expiresAt: number }>();
+const inFlightGroups = new Map<string, Promise<DashboardGroup[]>>();
+
 export async function fetchDashboardGroups(category?: string | null): Promise<DashboardGroup[]> {
+  const cacheKey = category ? `cat:${category}` : "all";
+  const cached = groupsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+
+  const pending = inFlightGroups.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  const request = (async (): Promise<DashboardGroup[]> => {
   try {
     const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://goatedcodoer:8056";
     const token = process.env.DIRECTUS_STATIC_TOKEN;
@@ -80,6 +96,10 @@ export async function fetchDashboardGroups(category?: string | null): Promise<Da
           };
         });
 
+        groupsCache.set(cacheKey, {
+          data: enriched,
+          expiresAt: Date.now() + GROUPS_CACHE_TTL_MS,
+        });
         return enriched;
       }
     }
@@ -120,4 +140,10 @@ export async function fetchDashboardGroups(category?: string | null): Promise<Da
       }
     ];
   }
+  })().finally(() => {
+    inFlightGroups.delete(cacheKey);
+  });
+
+  inFlightGroups.set(cacheKey, request);
+  return request;
 }
